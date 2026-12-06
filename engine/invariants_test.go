@@ -79,13 +79,7 @@ func checkLimits(e *Engine) error {
 		if !q.usage.LessEq(q.spec.Nominal.Add(q.spec.BorrowingLimit)) {
 			return fmt.Errorf("queue %q usage %v over its limit", q.spec.Name, q.usage)
 		}
-		var usage, capacity Vector
-		for _, m := range e.members(q.spec) {
-			usage = usage.Add(m.usage)
-			if !m.deleted {
-				capacity = capacity.Add(m.spec.Nominal)
-			}
-		}
+		usage, capacity := e.cohortUsage(q)
 		if !usage.LessEq(capacity) {
 			return fmt.Errorf("cohort of %q usage %v over capacity %v", q.spec.Name, usage, capacity)
 		}
@@ -158,9 +152,10 @@ func (f *fuzzer) release() {
 func fuzzQueues() []ClusterQueue {
 	quota := Vector{16000, 64 << 30, 8}
 	return []ClusterQueue{
-		{Name: "a", Nominal: quota, Weight: 1},
-		{Name: "b", Nominal: quota, Weight: 1},
-		{Name: "c", Nominal: quota, Weight: 1},
+		{Name: "a", Cohort: "research", Nominal: quota, BorrowingLimit: UnlimitedVector(), Weight: 1},
+		{Name: "b", Cohort: "research", Nominal: quota, BorrowingLimit: Vector{8000, 32 << 30, 4}, Weight: 2},
+		{Name: "c", Cohort: "research", Nominal: Vector{4000, 16 << 30, 0}, Weight: 1},
+		{Name: "d", Nominal: quota, BorrowingLimit: UnlimitedVector(), Weight: 1},
 	}
 }
 
