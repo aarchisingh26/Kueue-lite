@@ -2,6 +2,7 @@
 set -euo pipefail
 
 CLUSTER=kueuelite-e2e
+NODE_IMAGE=kindest/node:v1.36.4
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 
 skip() {
@@ -109,12 +110,7 @@ YAML
 }
 
 cd "$ROOT"
-kind create cluster --name "$CLUSTER" --wait 180s
-server=$(kubectl version -o json | sed -n 's/.*"gitVersion": *"\(v[0-9.]*\).*/\1/p' | tail -1)
-case "$server" in
-  v1.36.*) ;;
-  *) fail "kind node runs Kubernetes $server, want v1.36.x" ;;
-esac
+kind create cluster --name "$CLUSTER" --image "$NODE_IMAGE" --wait 180s
 
 arch=$(docker version -f '{{.Server.Arch}}')
 CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -o "$WORK/kueuelite" ./cmd/kueuelite
