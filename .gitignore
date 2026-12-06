@@ -1,3 +1,4 @@
 .private/
 *.md
+!/README.md
 out/
