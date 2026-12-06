@@ -20,7 +20,7 @@ check: fmt vet lint test
 sim:
 	@mkdir -p $(OUT)
 	$(GO) run ./cmd/kqsim gen -config testdata/gen-default.json > $(OUT)/trace.csv
-	$(GO) run ./cmd/kqsim compare -trace $(OUT)/trace.csv testdata/policies/fifo.json testdata/policies/quota.json testdata/policies/borrow.json testdata/policies/drf.json
+	$(GO) run ./cmd/kqsim compare -trace $(OUT)/trace.csv testdata/policies/fifo.json testdata/policies/quota.json testdata/policies/borrow.json testdata/policies/drf.json testdata/policies/reactive.json testdata/policies/predictive.json
 
 e2e:
 	./hack/e2e.sh

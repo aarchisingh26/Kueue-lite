@@ -1,0 +1,69 @@
+{
+  "evictionDelay": "30s",
+  "checkpointInterval": "0s",
+  "clusterQueues": [
+    {
+      "name": "pool",
+      "cohort": "research",
+      "weight": 1,
+      "nominal": {
+        "cpuMilli": 0,
+        "memoryBytes": 0,
+        "gpu": 0
+      }
+    },
+    {
+      "name": "team-a",
+      "cohort": "research",
+      "weight": 2,
+      "nominal": {
+        "cpuMilli": 0,
+        "memoryBytes": 0,
+        "gpu": 0
+      },
+      "preemption": {
+        "withinQueue": "LowerPriority"
+      }
+    },
+    {
+      "name": "team-b",
+      "cohort": "research",
+      "weight": 1,
+      "nominal": {
+        "cpuMilli": 0,
+        "memoryBytes": 0,
+        "gpu": 0
+      },
+      "preemption": {
+        "withinQueue": "LowerPriority"
+      }
+    },
+    {
+      "name": "team-c",
+      "cohort": "research",
+      "weight": 1,
+      "nominal": {
+        "cpuMilli": 0,
+        "memoryBytes": 0,
+        "gpu": 0
+      },
+      "preemption": {
+        "withinQueue": "LowerPriority"
+      }
+    }
+  ],
+  "autoscaler": {
+    "mode": "reactive",
+    "queue": "pool",
+    "nodeShape": {
+      "cpuMilli": 64000,
+      "memoryBytes": 274877906944,
+      "gpu": 8
+    },
+    "minNodes": 2,
+    "maxNodes": 10,
+    "scaleUpDelay": "2m",
+    "scaleDownDelay": "10m",
+    "provisionDelay": "10m"
+  }
+}
