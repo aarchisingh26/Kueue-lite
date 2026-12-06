@@ -74,6 +74,14 @@ func (e *Engine) Submit(w Workload) error {
 }
 
 func (e *Engine) Restore(w Workload) error {
+	return e.restore(w, phaseAdmitted)
+}
+
+func (e *Engine) RestoreEvicting(w Workload) error {
+	return e.restore(w, phaseEvicting)
+}
+
+func (e *Engine) restore(w Workload, p phase) error {
 	q, err := e.register(w)
 	if err != nil {
 		return fmt.Errorf("restore %q: %w", w.ID, err)
@@ -81,7 +89,7 @@ func (e *Engine) Restore(w Workload) error {
 	en := e.workloads[w.ID]
 	e.admitSeq++
 	en.admitSeq = e.admitSeq
-	q.charge(en, phaseAdmitted)
+	q.charge(en, p)
 	return nil
 }
 

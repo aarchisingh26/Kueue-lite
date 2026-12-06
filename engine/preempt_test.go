@@ -178,3 +178,20 @@ func TestRestoreChargesUsage(t *testing.T) {
 	}
 	wantIDs(t, admitted(drain(e, at(2))), "w")
 }
+
+func TestRestoreEvictingHoldsUsageUntilRelease(t *testing.T) {
+	e := New(Config{})
+	mustUpsert(t, e, standalone("q", gpus(4)))
+	if err := e.RestoreEvicting(wl("terminating", "q", 0, 0, gpus(4))); err != nil {
+		t.Fatal(err)
+	}
+	mustSubmit(t, e, wl("next", "q", 0, 1, gpus(4)))
+	wantIDs(t, admitted(drain(e, at(1))))
+	if err := e.Release("terminating"); err != nil {
+		t.Fatal(err)
+	}
+	if got := phaseOf(e, "terminating"); got != phasePending {
+		t.Errorf("got phase %d after release, want pending", got)
+	}
+	wantIDs(t, admitted(drain(e, at(2))), "terminating")
+}
