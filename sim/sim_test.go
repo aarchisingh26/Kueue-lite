@@ -209,3 +209,22 @@ func TestConfigErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestTimelineRecordsUsageAndPreemptions(t *testing.T) {
+	jobs := mustTrace(t, `submit_s,duration_s,queue,priority,pods,cpu_milli,memory_bytes,gpu
+0,10,team,0,1,0,0,4
+3,5,team,10,1,0,0,4
+`)
+	cfg := Config{EvictionDelay: 2 * time.Second, ClusterQueues: []engine.ClusterQueue{gpuQueue(4, engine.WithinQueueLowerPriority)}}
+	tl := mustRun(t, cfg, jobs).Timeline()
+	want := []Point{{0, 4}, {5 * time.Second, 4}, {10 * time.Second, 4}, {20 * time.Second, 0}}
+	if !reflect.DeepEqual(tl.Usage["team"], want) {
+		t.Errorf("got usage %v, want %v", tl.Usage["team"], want)
+	}
+	if !reflect.DeepEqual(tl.Preemptions, []time.Duration{3 * time.Second}) {
+		t.Errorf("got preemptions %v, want [3s]", tl.Preemptions)
+	}
+	if tl.Makespan != 20*time.Second || len(tl.Waits) != 2 {
+		t.Errorf("got makespan %s and %d waits, want 20s and 2", tl.Makespan, len(tl.Waits))
+	}
+}
