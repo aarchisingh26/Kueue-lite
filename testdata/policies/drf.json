@@ -1,0 +1,51 @@
+{
+  "evictionDelay": "30s",
+  "checkpointInterval": "0s",
+  "clusterQueues": [
+    {
+      "name": "team-a",
+      "cohort": "research",
+      "weight": 2,
+      "nominal": {
+        "cpuMilli": 192000,
+        "memoryBytes": 824633720832,
+        "gpu": 24
+      },
+      "preemption": {
+        "withinQueue": "LowerPriority",
+        "reclaimWithinCohort": "Any",
+        "fairShare": true
+      }
+    },
+    {
+      "name": "team-b",
+      "cohort": "research",
+      "weight": 1,
+      "nominal": {
+        "cpuMilli": 96000,
+        "memoryBytes": 412316860416,
+        "gpu": 12
+      },
+      "preemption": {
+        "withinQueue": "LowerPriority",
+        "reclaimWithinCohort": "Any",
+        "fairShare": true
+      }
+    },
+    {
+      "name": "team-c",
+      "cohort": "research",
+      "weight": 1,
+      "nominal": {
+        "cpuMilli": 96000,
+        "memoryBytes": 412316860416,
+        "gpu": 12
+      },
+      "preemption": {
+        "withinQueue": "LowerPriority",
+        "reclaimWithinCohort": "Any",
+        "fairShare": true
+      }
+    }
+  ]
+}

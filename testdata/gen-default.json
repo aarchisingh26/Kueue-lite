@@ -1,0 +1,71 @@
+{
+  "seed": 7,
+  "jobs": 2000,
+  "teams": [
+    {
+      "name": "team-a",
+      "ratePerHour": 10,
+      "diurnalAmplitude": 0.7,
+      "peakHour": 14,
+      "durationMedian": "30m",
+      "durationSigma": 1.0,
+      "gpuWeights": [
+        4,
+        3,
+        2,
+        1
+      ],
+      "priorities": [
+        0,
+        0,
+        0,
+        10
+      ],
+      "cpuMilliPerGPU": 8000,
+      "memoryBytesPerGPU": 34359738368
+    },
+    {
+      "name": "team-b",
+      "ratePerHour": 4,
+      "diurnalAmplitude": 0.7,
+      "peakHour": 2,
+      "durationMedian": "30m",
+      "durationSigma": 1.0,
+      "gpuWeights": [
+        4,
+        3,
+        2,
+        1
+      ],
+      "priorities": [
+        0,
+        0,
+        10
+      ],
+      "cpuMilliPerGPU": 8000,
+      "memoryBytesPerGPU": 34359738368
+    },
+    {
+      "name": "team-c",
+      "ratePerHour": 5.5,
+      "diurnalAmplitude": 0.7,
+      "peakHour": 20,
+      "durationMedian": "30m",
+      "durationSigma": 1.0,
+      "gpuWeights": [
+        4,
+        3,
+        2,
+        1
+      ],
+      "priorities": [
+        0,
+        0,
+        0,
+        10
+      ],
+      "cpuMilliPerGPU": 8000,
+      "memoryBytesPerGPU": 34359738368
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "evictionDelay": "30s",
+  "checkpointInterval": "0s",
+  "queue": "cluster",
+  "strictFIFO": true,
+  "clusterQueues": [
+    {
+      "name": "cluster",
+      "weight": 1,
+      "nominal": {
+        "cpuMilli": 384000,
+        "memoryBytes": 1649267441664,
+        "gpu": 48
+      }
+    }
+  ]
+}
