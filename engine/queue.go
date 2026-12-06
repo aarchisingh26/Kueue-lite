@@ -125,6 +125,14 @@ func (q *queue) remove(e *entry) {
 	}
 }
 
+func (q *queue) borrowed(usage Vector) Vector {
+	var b Vector
+	for r := range b {
+		b[r] = max(0, usage[r]-q.spec.Nominal[r])
+	}
+	return b
+}
+
 func (q *queue) empty() bool {
 	return len(q.pending) == 0 && len(q.parked) == 0 && len(q.running) == 0
 }

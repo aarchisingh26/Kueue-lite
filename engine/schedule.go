@@ -25,6 +25,13 @@ func (e *Engine) round(now time.Time) ([]Decision, bool) {
 			decisions = append(decisions, Decision{Kind: Admit, Workload: h.w.ID, Borrowing: borrowing})
 			continue
 		}
+		if len(h.victims) > 0 {
+			continue
+		}
+		if vs := e.findVictims(h); len(vs) > 0 {
+			decisions = append(decisions, e.evict(h, vs)...)
+			continue
+		}
 		if e.cfg.StrictFIFO {
 			continue
 		}
@@ -46,7 +53,7 @@ func (e *Engine) heads() []*entry {
 		if q.deleted || h == nil {
 			continue
 		}
-		hs = append(hs, head{e: h, share: e.dominantShare(q, q.usage)})
+		hs = append(hs, head{e: h, share: e.headShare(q)})
 	}
 	slices.SortFunc(hs, func(a, b head) int {
 		switch {
