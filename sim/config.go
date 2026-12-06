@@ -2,8 +2,10 @@ package sim
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"time"
 
 	"kueuelite/engine"
@@ -15,14 +17,38 @@ type Config struct {
 	EvictionDelay      time.Duration
 	CheckpointInterval time.Duration
 	ClusterQueues      []engine.ClusterQueue
+	Autoscaler         *Autoscaler
+}
+
+type Autoscaler struct {
+	Predictive     bool
+	Queue          string
+	NodeShape      engine.Vector
+	MinNodes       int
+	MaxNodes       int
+	ScaleUpDelay   time.Duration
+	ScaleDownDelay time.Duration
+	ProvisionDelay time.Duration
+}
+
+type autoscalerJSON struct {
+	Mode           string     `json:"mode"`
+	Queue          string     `json:"queue"`
+	NodeShape      quantities `json:"nodeShape"`
+	MinNodes       int        `json:"minNodes"`
+	MaxNodes       int        `json:"maxNodes"`
+	ScaleUpDelay   string     `json:"scaleUpDelay"`
+	ScaleDownDelay string     `json:"scaleDownDelay"`
+	ProvisionDelay string     `json:"provisionDelay"`
 }
 
 type configJSON struct {
-	Queue              string      `json:"queue"`
-	StrictFIFO         bool        `json:"strictFIFO"`
-	EvictionDelay      string      `json:"evictionDelay"`
-	CheckpointInterval string      `json:"checkpointInterval"`
-	ClusterQueues      []queueJSON `json:"clusterQueues"`
+	Queue              string          `json:"queue"`
+	StrictFIFO         bool            `json:"strictFIFO"`
+	EvictionDelay      string          `json:"evictionDelay"`
+	CheckpointInterval string          `json:"checkpointInterval"`
+	ClusterQueues      []queueJSON     `json:"clusterQueues"`
+	Autoscaler         *autoscalerJSON `json:"autoscaler"`
 }
 
 type queueJSON struct {
@@ -68,7 +94,40 @@ func ParseConfig(r io.Reader) (Config, error) {
 		}
 		cfg.ClusterQueues = append(cfg.ClusterQueues, cq)
 	}
+	if raw.Autoscaler != nil {
+		if cfg.Autoscaler, err = raw.Autoscaler.parse(cfg.ClusterQueues); err != nil {
+			return Config{}, fmt.Errorf("autoscaler: %w", err)
+		}
+	}
 	return cfg, nil
+}
+
+func (a autoscalerJSON) parse(queues []engine.ClusterQueue) (*Autoscaler, error) {
+	out := &Autoscaler{Queue: a.Queue, NodeShape: a.NodeShape.vector(), MinNodes: a.MinNodes, MaxNodes: a.MaxNodes}
+	switch a.Mode {
+	case "reactive":
+	case "predictive":
+		out.Predictive = true
+	default:
+		return nil, fmt.Errorf("unknown mode %q", a.Mode)
+	}
+	var errs [3]error
+	out.ScaleUpDelay, errs[0] = optionalDuration(a.ScaleUpDelay)
+	out.ScaleDownDelay, errs[1] = optionalDuration(a.ScaleDownDelay)
+	out.ProvisionDelay, errs[2] = optionalDuration(a.ProvisionDelay)
+	if err := errors.Join(errs[:]...); err != nil {
+		return nil, err
+	}
+	known := slices.ContainsFunc(queues, func(q engine.ClusterQueue) bool { return q.Name == a.Queue })
+	switch {
+	case !known:
+		return nil, fmt.Errorf("queue %q is not a configured cluster queue", a.Queue)
+	case out.NodeShape[engine.GPU] <= 0 || out.NodeShape[engine.CPU] < 0 || out.NodeShape[engine.Memory] < 0:
+		return nil, fmt.Errorf("nodeShape needs a positive gpu count")
+	case a.MinNodes < 0 || a.MaxNodes < max(a.MinNodes, 1):
+		return nil, fmt.Errorf("need 0 <= minNodes <= maxNodes and maxNodes >= 1")
+	}
+	return out, nil
 }
 
 func optionalDuration(s string) (time.Duration, error) {
