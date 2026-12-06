@@ -1,0 +1,36 @@
+apiVersion: kueuelite.dev/v1alpha1
+kind: ClusterQueue
+metadata:
+  name: team-a
+spec:
+  cohort: research
+  weight: 2
+  nominal: { cpu: "64", memory: 256Gi, nvidia.com/gpu: "8" }
+  borrowingLimit: { cpu: "32", memory: 128Gi, nvidia.com/gpu: "8" }
+  preemption: { withinQueue: LowerPriority, reclaimWithinCohort: Any, fairShare: true }
+---
+apiVersion: kueuelite.dev/v1alpha1
+kind: ClusterQueue
+metadata:
+  name: team-b
+spec:
+  cohort: research
+  weight: 1
+  nominal: { cpu: "32", memory: 128Gi, nvidia.com/gpu: "4" }
+  preemption: { withinQueue: LowerPriority, reclaimWithinCohort: Any, fairShare: true }
+---
+apiVersion: kueuelite.dev/v1alpha1
+kind: LocalQueue
+metadata:
+  namespace: team-a
+  name: default
+spec:
+  clusterQueue: team-a
+---
+apiVersion: kueuelite.dev/v1alpha1
+kind: LocalQueue
+metadata:
+  namespace: team-b
+  name: default
+spec:
+  clusterQueue: team-b

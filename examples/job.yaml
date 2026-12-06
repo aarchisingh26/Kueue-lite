@@ -1,0 +1,26 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  namespace: team-a
+  name: train-resnet
+  labels:
+    kueuelite.dev/queue: default
+  annotations:
+    kueuelite.dev/priority: "10"
+spec:
+  suspend: true
+  parallelism: 4
+  completions: 4
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: train
+          image: busybox:1.37
+          command: [sh, -c, "sleep 600"]
+          resources:
+            requests:
+              cpu: "4"
+              memory: 16Gi
+            limits:
+              nvidia.com/gpu: "1"
