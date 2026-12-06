@@ -43,23 +43,3 @@ func (e *Engine) fit(q *queue, req Vector) (fits, borrowing bool) {
 	}
 	return true, !after.LessEq(q.spec.Nominal)
 }
-
-func (e *Engine) dominantShare(q *queue, usage Vector) float64 {
-	_, capacity := e.cohortUsage(q)
-	b := q.borrowed(usage)
-	share := 0.0
-	for r := range b {
-		if capacity[r] > 0 {
-			share = max(share, float64(b[r])/float64(capacity[r])/float64(q.spec.Weight))
-		}
-	}
-	return share
-}
-
-func (e *Engine) fairShareAllows(w *entry, q *queue, c victim) bool {
-	return false
-}
-
-func (e *Engine) headShare(q *queue) float64 {
-	return 0
-}
