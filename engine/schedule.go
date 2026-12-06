@@ -1,0 +1,79 @@
+package engine
+
+import (
+	"container/heap"
+	"slices"
+	"time"
+)
+
+func (e *Engine) Schedule(now time.Time) []Decision {
+	for {
+		decisions, parked := e.round(now)
+		if len(decisions) > 0 || !parked {
+			return decisions
+		}
+	}
+}
+
+func (e *Engine) round(now time.Time) ([]Decision, bool) {
+	var decisions []Decision
+	parked := false
+	for _, h := range e.heads() {
+		q := e.queues[h.w.Queue]
+		if ok, borrowing := e.fit(q, h.w.Request); ok {
+			e.admit(q, h, now)
+			decisions = append(decisions, Decision{Kind: Admit, Workload: h.w.ID, Borrowing: borrowing})
+			continue
+		}
+		if e.cfg.StrictFIFO {
+			continue
+		}
+		q.park(h)
+		parked = true
+	}
+	return decisions, parked
+}
+
+type head struct {
+	e     *entry
+	share float64
+}
+
+func (e *Engine) heads() []*entry {
+	var hs []head
+	for _, q := range e.queues {
+		h := q.head()
+		if q.deleted || h == nil {
+			continue
+		}
+		hs = append(hs, head{e: h, share: e.dominantShare(q, q.usage)})
+	}
+	slices.SortFunc(hs, func(a, b head) int {
+		switch {
+		case a.share < b.share:
+			return -1
+		case a.share > b.share:
+			return 1
+		case before(a.e, b.e):
+			return -1
+		}
+		return 1
+	})
+	out := make([]*entry, len(hs))
+	for i, h := range hs {
+		out[i] = h.e
+	}
+	return out
+}
+
+func (e *Engine) admit(q *queue, en *entry, now time.Time) {
+	heap.Remove(&q.pending, en.index)
+	e.admitSeq++
+	en.admitted = now
+	en.admitSeq = e.admitSeq
+	q.charge(en, phaseAdmitted)
+	for _, v := range en.victims {
+		v.preemptor = nil
+	}
+	en.victims = nil
+}
