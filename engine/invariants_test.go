@@ -151,11 +151,13 @@ func (f *fuzzer) release() {
 
 func fuzzQueues() []ClusterQueue {
 	quota := Vector{16000, 64 << 30, 8}
+	all := PreemptionPolicy{WithinQueue: WithinQueueLowerPriority, ReclaimWithinCohort: ReclaimAny}
 	return []ClusterQueue{
-		{Name: "a", Cohort: "research", Nominal: quota, BorrowingLimit: UnlimitedVector(), Weight: 1},
-		{Name: "b", Cohort: "research", Nominal: quota, BorrowingLimit: Vector{8000, 32 << 30, 4}, Weight: 2},
+		{Name: "a", Cohort: "research", Nominal: quota, BorrowingLimit: UnlimitedVector(), Weight: 1, Preemption: all},
+		{Name: "b", Cohort: "research", Nominal: quota, BorrowingLimit: Vector{8000, 32 << 30, 4}, Weight: 2,
+			Preemption: PreemptionPolicy{ReclaimWithinCohort: ReclaimAny}},
 		{Name: "c", Cohort: "research", Nominal: Vector{4000, 16 << 30, 0}, Weight: 1},
-		{Name: "d", Nominal: quota, BorrowingLimit: UnlimitedVector(), Weight: 1},
+		{Name: "d", Nominal: quota, BorrowingLimit: UnlimitedVector(), Weight: 1, Preemption: all},
 	}
 }
 
