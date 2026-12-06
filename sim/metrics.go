@@ -17,10 +17,16 @@ type utilization struct {
 	capacity steps[engine.Vector]
 	usage    map[string]engine.Vector
 	area     map[string][engine.NumResources]float64
+	gpu      map[string]steps[int64]
 }
 
 func newUtilization(at time.Time) utilization {
-	return utilization{last: at, usage: map[string]engine.Vector{}, area: map[string][engine.NumResources]float64{}}
+	return utilization{
+		last:  at,
+		usage: map[string]engine.Vector{},
+		area:  map[string][engine.NumResources]float64{},
+		gpu:   map[string]steps[int64]{},
+	}
 }
 
 func (u *utilization) advance(now time.Time) {
@@ -48,6 +54,9 @@ func (u *utilization) total() engine.Vector {
 
 func (u *utilization) add(queue string, delta engine.Vector) {
 	u.usage[queue] = u.usage[queue].Add(delta)
+	st := u.gpu[queue]
+	st.set(u.last, u.usage[queue][engine.GPU])
+	u.gpu[queue] = st
 }
 
 type Utilization struct {

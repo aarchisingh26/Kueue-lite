@@ -25,16 +25,17 @@ type jobState struct {
 }
 
 type Sim struct {
-	cfg       Config
-	eng       *engine.Engine
-	clk       clock
-	jobs      []jobState
-	index     map[engine.WorkloadID]int
-	util      utilization
-	pending   map[int]struct{}
-	running   int
-	remaining int
-	scaler    *scaler
+	cfg         Config
+	eng         *engine.Engine
+	clk         clock
+	jobs        []jobState
+	index       map[engine.WorkloadID]int
+	util        utilization
+	pending     map[int]struct{}
+	running     int
+	remaining   int
+	scaler      *scaler
+	preemptedAt []time.Duration
 }
 
 func New(cfg Config, jobs []Job) (*Sim, error) {
@@ -189,5 +190,6 @@ func (s *Sim) preempt(i int) {
 	js.progress += elapsed - lost
 	js.lost += lost
 	js.preemptions++
+	s.preemptedAt = append(s.preemptedAt, now.Sub(start))
 	s.clk.schedule(now.Add(s.cfg.EvictionDelay), evictionDone, i, js.gen)
 }
