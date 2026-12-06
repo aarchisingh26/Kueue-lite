@@ -136,7 +136,7 @@ func reportJSON(t *testing.T, cfg Config, jobs []Job) []byte {
 }
 
 func TestDeterminism(t *testing.T) {
-	for _, policy := range []string{"fifo", "quota", "borrow", "drf"} {
+	for _, policy := range []string{"fifo", "quota", "borrow", "drf", "reactive", "predictive"} {
 		t.Run(policy, func(t *testing.T) {
 			cfg, jobs := loadTestdata(t, policy)
 			first, second := reportJSON(t, cfg, jobs), reportJSON(t, cfg, jobs)
