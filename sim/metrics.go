@@ -14,7 +14,7 @@ import (
 
 type utilization struct {
 	last     time.Time
-	capacity engine.Vector
+	capacity steps[engine.Vector]
 	usage    map[string]engine.Vector
 	area     map[string][engine.NumResources]float64
 }
@@ -36,6 +36,14 @@ func (u *utilization) advance(now time.Time) {
 		}
 		u.area[q] = a
 	}
+}
+
+func (u *utilization) total() engine.Vector {
+	var v engine.Vector
+	for _, use := range u.usage {
+		v = v.Add(use)
+	}
+	return v
 }
 
 func (u *utilization) add(queue string, delta engine.Vector) {
@@ -67,6 +75,7 @@ type QueueStats struct {
 
 type Report struct {
 	MakespanS    float64      `json:"makespanS"`
+	NodeHours    float64      `json:"nodeHours,omitempty"`
 	JainFairness float64      `json:"jainFairness"`
 	Total        Stats        `json:"total"`
 	Queues       []QueueStats `json:"queues"`
@@ -93,6 +102,9 @@ func (s *Sim) Report() Report {
 		slowdowns = append(slowdowns, st.MeanSlowdown)
 	}
 	r.JainFairness = round(jain(slowdowns))
+	if s.scaler != nil {
+		r.NodeHours = round(s.scaler.billed.integrate(start.Add(time.Duration(makespan*float64(time.Second))), func(n int) float64 { return float64(n) }) / 3600)
+	}
 	return r
 }
 
@@ -130,10 +142,12 @@ func (s *Sim) utilizationOf(queues []string, makespan float64) Utilization {
 			area[r] += a
 		}
 	}
+	end := start.Add(time.Duration(makespan * float64(time.Second)))
 	var frac [engine.NumResources]float64
 	for r := range frac {
-		if c := s.util.capacity[r]; c > 0 && makespan > 0 {
-			frac[r] = round(area[r] / (float64(c) * makespan))
+		capArea := s.util.capacity.integrate(end, func(v engine.Vector) float64 { return float64(v[r]) })
+		if capArea > 0 {
+			frac[r] = round(area[r] / capArea)
 		}
 	}
 	return Utilization{CPU: frac[engine.CPU], Memory: frac[engine.Memory], GPU: frac[engine.GPU]}
@@ -188,18 +202,25 @@ type NamedReport struct {
 
 func WriteComparison(w io.Writer, reports []NamedReport) error {
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', tabwriter.AlignRight)
-	fmt.Fprintln(tw, "policy\twait p50\twait p95\twait p99\tslowdown\tgpu util\tpreemptions\tlost work\tmakespan\tjain\t")
+	fmt.Fprintln(tw, "policy\twait p50\twait p95\twait p99\tslowdown\tgpu util\tpreemptions\tlost work\tmakespan\tnode-hours\tjain\t")
 	for _, nr := range reports {
 		t := nr.Report.Total
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%.2f\t%.1f%%\t%d\t%s\t%s\t%.3f\t\n",
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%.2f\t%.1f%%\t%d\t%s\t%s\t%s\t%.3f\t\n",
 			nr.Name, minutes(t.WaitP50S), minutes(t.WaitP95S), minutes(t.WaitP99S), t.MeanSlowdown,
-			100*t.Utilization.GPU, t.Preemptions, hours(t.LostWorkS), hours(nr.Report.MakespanS), nr.Report.JainFairness)
+			100*t.Utilization.GPU, t.Preemptions, hours(t.LostWorkS), hours(nr.Report.MakespanS), nodeHours(nr.Report.NodeHours), nr.Report.JainFairness)
 	}
 	return tw.Flush()
 }
 
 func minutes(s float64) string {
 	return fmt.Sprintf("%.1fm", s/60)
+}
+
+func nodeHours(h float64) string {
+	if h == 0 {
+		return "-"
+	}
+	return fmt.Sprintf("%.0f", h)
 }
 
 func hours(s float64) string {

@@ -11,6 +11,8 @@ const (
 	arrival eventKind = iota
 	completion
 	evictionDone
+	nodeAdded
+	scaleTick
 )
 
 type event struct {

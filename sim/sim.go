@@ -25,29 +25,42 @@ type jobState struct {
 }
 
 type Sim struct {
-	cfg   Config
-	eng   *engine.Engine
-	clk   clock
-	jobs  []jobState
-	index map[engine.WorkloadID]int
-	util  utilization
+	cfg       Config
+	eng       *engine.Engine
+	clk       clock
+	jobs      []jobState
+	index     map[engine.WorkloadID]int
+	util      utilization
+	pending   map[int]struct{}
+	running   int
+	remaining int
+	scaler    *scaler
 }
 
 func New(cfg Config, jobs []Job) (*Sim, error) {
 	s := &Sim{
-		cfg:   cfg,
-		eng:   engine.New(engine.Config{StrictFIFO: cfg.StrictFIFO}),
-		clk:   clock{now: start},
-		jobs:  make([]jobState, len(jobs)),
-		index: make(map[engine.WorkloadID]int, len(jobs)),
-		util:  newUtilization(start),
+		cfg:       cfg,
+		eng:       engine.New(engine.Config{StrictFIFO: cfg.StrictFIFO}),
+		clk:       clock{now: start},
+		jobs:      make([]jobState, len(jobs)),
+		index:     make(map[engine.WorkloadID]int, len(jobs)),
+		util:      newUtilization(start),
+		pending:   map[int]struct{}{},
+		remaining: len(jobs),
 	}
-	for _, cq := range cfg.ClusterQueues {
+	queues := cfg.ClusterQueues
+	if cfg.Autoscaler != nil {
+		s.scaler, queues = newScaler(cfg)
+		s.clk.schedule(start, scaleTick, 0, 0)
+	}
+	var capacity engine.Vector
+	for _, cq := range queues {
 		if err := s.eng.UpsertQueue(cq); err != nil {
 			return nil, err
 		}
-		s.util.capacity = s.util.capacity.Add(cq.Nominal)
+		capacity = capacity.Add(cq.Nominal)
 	}
+	s.util.capacity.set(start, capacity)
 	for i, j := range jobs {
 		if _, dup := s.index[j.ID]; dup {
 			return nil, fmt.Errorf("job %q: %w", j.ID, engine.ErrDuplicateWorkload)
@@ -87,10 +100,17 @@ func (s *Sim) Run() error {
 }
 
 func (s *Sim) handle(ev event) error {
+	switch ev.kind {
+	case nodeAdded:
+		return s.nodesAdded(ev.job)
+	case scaleTick:
+		return s.scaleTick()
+	}
 	js := &s.jobs[ev.job]
 	switch ev.kind {
 	case arrival:
 		js.pendingSince = s.clk.now
+		s.pending[ev.job] = struct{}{}
 		return s.eng.Submit(s.workload(js))
 	case completion:
 		if ev.gen != js.gen {
@@ -98,10 +118,14 @@ func (s *Sim) handle(ev event) error {
 		}
 		js.done = true
 		js.finished = s.clk.now
+		s.running--
+		s.remaining--
 		s.util.add(js.job.Queue, engine.Vector{}.Sub(js.request))
 		return s.eng.Finish(js.job.ID)
 	case evictionDone:
 		js.pendingSince = s.clk.now
+		s.pending[ev.job] = struct{}{}
+		s.running--
 		s.util.add(js.job.Queue, engine.Vector{}.Sub(js.request))
 		return s.eng.Release(js.job.ID)
 	}
@@ -146,6 +170,8 @@ func (s *Sim) admit(i int) {
 	js := &s.jobs[i]
 	now := s.clk.now
 	js.admitted = now
+	delete(s.pending, i)
+	s.running++
 	js.wait += now.Sub(js.pendingSince)
 	s.util.add(js.job.Queue, js.request)
 	s.clk.schedule(now.Add(js.job.Duration-js.progress), completion, i, js.gen)
