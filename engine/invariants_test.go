@@ -23,6 +23,11 @@ func checkInvariants(e *Engine) error {
 			return fmt.Errorf("workload %q: %w", id, err)
 		}
 	}
+	for id, n := range e.nominated {
+		if e.workloads[id] != n || n.phase != phasePending {
+			return fmt.Errorf("nominated %q is not a pending workload", id)
+		}
+	}
 	return checkLimits(e)
 }
 

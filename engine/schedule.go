@@ -20,7 +20,7 @@ func (e *Engine) round(now time.Time) ([]Decision, bool) {
 	parked := false
 	for _, h := range e.heads() {
 		q := e.queues[h.w.Queue]
-		if ok, borrowing := e.fit(q, h.w.Request); ok {
+		if ok, borrowing := e.fit(q, h); ok {
 			e.admit(q, h, now)
 			decisions = append(decisions, Decision{Kind: Admit, Workload: h.w.ID, Borrowing: borrowing})
 			continue
@@ -35,6 +35,7 @@ func (e *Engine) round(now time.Time) ([]Decision, bool) {
 		if e.cfg.StrictFIFO {
 			continue
 		}
+		delete(e.nominated, h.w.ID)
 		q.park(h)
 		parked = true
 	}
@@ -42,8 +43,9 @@ func (e *Engine) round(now time.Time) ([]Decision, bool) {
 }
 
 type head struct {
-	e     *entry
-	share float64
+	e         *entry
+	share     float64
+	nominated bool
 }
 
 func (e *Engine) heads() []*entry {
@@ -53,10 +55,16 @@ func (e *Engine) heads() []*entry {
 		if q.deleted || h == nil {
 			continue
 		}
-		hs = append(hs, head{e: h, share: e.headShare(q)})
+		_, nominated := e.nominated[h.w.ID]
+		hs = append(hs, head{e: h, share: e.headShare(q), nominated: nominated})
 	}
 	slices.SortFunc(hs, func(a, b head) int {
 		switch {
+		case a.nominated != b.nominated:
+			if a.nominated {
+				return -1
+			}
+			return 1
 		case a.share < b.share:
 			return -1
 		case a.share > b.share:
@@ -83,4 +91,5 @@ func (e *Engine) admit(q *queue, en *entry, now time.Time) {
 		v.preemptor = nil
 	}
 	en.victims = nil
+	delete(e.nominated, en.w.ID)
 }

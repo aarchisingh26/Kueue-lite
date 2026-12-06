@@ -55,7 +55,7 @@ func (e *Engine) minimize(w *entry, q *queue, removed []victim) []victim {
 }
 
 func (e *Engine) victimsFit(w *entry, q *queue, removed []victim) bool {
-	fits, borrowing := e.fit(q, w.w.Request)
+	fits, borrowing := e.fit(q, w)
 	if !fits {
 		return false
 	}
@@ -130,6 +130,7 @@ func compareCandidates(q *queue, shares map[*queue]float64, a, b victim) int {
 }
 
 func (e *Engine) evict(preemptor *entry, vs []victim) []Decision {
+	e.nominated[preemptor.w.ID] = preemptor
 	ds := make([]Decision, 0, len(vs))
 	for _, v := range vs {
 		v.e.phase = phaseEvicting

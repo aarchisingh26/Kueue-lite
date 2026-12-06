@@ -10,6 +10,7 @@ type Engine struct {
 	cfg       Config
 	queues    map[string]*queue
 	workloads map[WorkloadID]*entry
+	nominated map[WorkloadID]*entry
 	admitSeq  uint64
 }
 
@@ -18,6 +19,7 @@ func New(cfg Config) *Engine {
 		cfg:       cfg,
 		queues:    map[string]*queue{},
 		workloads: map[WorkloadID]*entry{},
+		nominated: map[WorkloadID]*entry{},
 	}
 }
 
@@ -52,6 +54,11 @@ func (e *Engine) DeleteQueue(name string) error {
 		return fmt.Errorf("delete queue %q: %w", name, ErrUnknownQueue)
 	}
 	q.deleted = true
+	for id, n := range e.nominated {
+		if n.w.Queue == name {
+			delete(e.nominated, id)
+		}
+	}
 	e.unparkCohort(q.spec)
 	e.collect(q)
 	return nil
@@ -98,6 +105,7 @@ func (e *Engine) Finish(id WorkloadID) error {
 	q := e.queues[en.w.Queue]
 	q.remove(en)
 	delete(e.workloads, id)
+	delete(e.nominated, id)
 	e.detach(en)
 	for _, v := range en.victims {
 		v.preemptor = nil

@@ -32,13 +32,32 @@ func (e *Engine) cohortUsage(q *queue) (usage, capacity Vector) {
 	return usage, capacity
 }
 
-func (e *Engine) fit(q *queue, req Vector) (fits, borrowing bool) {
-	after := q.usage.Add(req)
-	if !after.LessEq(q.spec.Nominal.Add(q.spec.BorrowingLimit)) {
+func sameCohort(a, b *queue) bool {
+	return a == b || (a.spec.Cohort != "" && a.spec.Cohort == b.spec.Cohort)
+}
+
+func (e *Engine) reservations(q *queue, self *entry) (inQueue, inCohort Vector) {
+	for _, n := range e.nominated {
+		nq := e.queues[n.w.Queue]
+		if n == self || !sameCohort(q, nq) {
+			continue
+		}
+		inCohort = inCohort.Add(n.w.Request)
+		if nq == q {
+			inQueue = inQueue.Add(n.w.Request)
+		}
+	}
+	return inQueue, inCohort
+}
+
+func (e *Engine) fit(q *queue, w *entry) (fits, borrowing bool) {
+	resQueue, resCohort := e.reservations(q, w)
+	after := q.usage.Add(w.w.Request)
+	if !after.Add(resQueue).LessEq(q.spec.Nominal.Add(q.spec.BorrowingLimit)) {
 		return false, false
 	}
 	usage, capacity := e.cohortUsage(q)
-	if !usage.Add(req).LessEq(capacity) {
+	if !usage.Add(resCohort).Add(w.w.Request).LessEq(capacity) {
 		return false, false
 	}
 	return true, !after.LessEq(q.spec.Nominal)
