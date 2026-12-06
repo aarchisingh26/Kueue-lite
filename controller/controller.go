@@ -255,8 +255,12 @@ func (c *Controller) syncJob(ctx context.Context, key string) error {
 }
 
 func (c *Controller) track(ctx context.Context, job *batchv1.Job) error {
-	if to := job.Annotations[AdmittedAnnotation]; to != "" && !isSuspended(job) {
-		return c.register(job, to, true)
+	to := job.Annotations[AdmittedAnnotation]
+	switch {
+	case to != "" && !isSuspended(job):
+		return c.register(job, to, &tracked{admitted: true})
+	case to != "" && job.Status.Active > 0:
+		return c.register(job, to, &tracked{admitted: true, evicting: true})
 	}
 	cq, ok := c.clusterQueueFor(job)
 	if !ok {
@@ -265,18 +269,21 @@ func (c *Controller) track(ctx context.Context, job *batchv1.Job) error {
 	if !isSuspended(job) {
 		c.suspend(ctx, job)
 	}
-	return c.register(job, cq, false)
+	return c.register(job, cq, &tracked{})
 }
 
-func (c *Controller) register(job *batchv1.Job, cq string, admitted bool) error {
+func (c *Controller) register(job *batchv1.Job, cq string, t *tracked) error {
 	w, err := jobWorkload(job, cq)
 	if err != nil {
 		slog.Error("invalid job", "err", err)
 		return nil
 	}
-	if admitted {
+	switch {
+	case t.evicting:
+		err = c.eng.RestoreEvicting(w)
+	case t.admitted:
 		err = c.eng.Restore(w)
-	} else {
+	default:
 		err = c.eng.Submit(w)
 	}
 	if errors.Is(err, engine.ErrUnknownQueue) {
@@ -285,7 +292,8 @@ func (c *Controller) register(job *batchv1.Job, cq string, admitted bool) error 
 	if err != nil {
 		return fmt.Errorf("register job: %w", err)
 	}
-	c.tracked[w.ID] = &tracked{queue: cq, admitted: admitted}
+	t.queue = cq
+	c.tracked[w.ID] = t
 	return nil
 }
 

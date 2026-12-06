@@ -218,3 +218,20 @@ func TestFinishFreesQuota(t *testing.T) {
 	h.refresh("first")
 	wantSuspended(t, h.get("second"), false)
 }
+
+func TestRestartRecoveryHoldsQuotaOfTerminatingJob(t *testing.T) {
+	terminating := testJob("terminating", 0, "1", true, map[string]string{AdmittedAnnotation: "q"})
+	terminating.Status.Active = 1
+	h := newHarness(t, cpuQueue("q", "1", ""), terminating, testJob("queued", 1, "1", true, nil))
+	h.must(h.c.resync(context.Background()))
+	if got := h.c.tracked["team-a/terminating"]; got == nil || !got.evicting {
+		t.Fatalf("got terminating tracked %+v, want evicting", got)
+	}
+	wantSuspended(t, h.get("queued"), true)
+	h.setActive("terminating", 0)
+	if got := h.c.tracked["team-a/terminating"]; got.evicting || !got.admitted {
+		t.Errorf("got terminating tracked %+v, want released and readmitted ahead of the newer job", got)
+	}
+	wantSuspended(t, h.get("terminating"), false)
+	wantSuspended(t, h.get("queued"), true)
+}
