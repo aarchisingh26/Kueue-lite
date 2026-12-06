@@ -1,0 +1,69 @@
+{
+  "makespanS": 25910,
+  "jainFairness": 0.92,
+  "total": {
+    "jobs": 60,
+    "unfinished": 0,
+    "waitP50S": 0,
+    "waitP95S": 2212,
+    "waitP99S": 4337,
+    "meanSlowdown": 1.657,
+    "utilization": {
+      "cpu": 0.435,
+      "memory": 0.435,
+      "gpu": 0.435
+    },
+    "preemptions": 20,
+    "lostWorkS": 7552
+  },
+  "queues": [
+    {
+      "name": "team-a",
+      "jobs": 9,
+      "unfinished": 0,
+      "waitP50S": 0,
+      "waitP95S": 30,
+      "waitP99S": 30,
+      "meanSlowdown": 1.003,
+      "utilization": {
+        "cpu": 0.095,
+        "memory": 0.095,
+        "gpu": 0.095
+      },
+      "preemptions": 0,
+      "lostWorkS": 0
+    },
+    {
+      "name": "team-b",
+      "jobs": 22,
+      "unfinished": 0,
+      "waitP50S": 0,
+      "waitP95S": 2212,
+      "waitP99S": 2482,
+      "meanSlowdown": 1.387,
+      "utilization": {
+        "cpu": 0.221,
+        "memory": 0.221,
+        "gpu": 0.221
+      },
+      "preemptions": 6,
+      "lostWorkS": 1649
+    },
+    {
+      "name": "team-c",
+      "jobs": 29,
+      "unfinished": 0,
+      "waitP50S": 17,
+      "waitP95S": 4137,
+      "waitP99S": 4337,
+      "meanSlowdown": 2.065,
+      "utilization": {
+        "cpu": 0.12,
+        "memory": 0.12,
+        "gpu": 0.12
+      },
+      "preemptions": 14,
+      "lostWorkS": 5903
+    }
+  ]
+}
